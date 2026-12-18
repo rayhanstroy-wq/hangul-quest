@@ -228,3 +228,61 @@ export function jamoSound(jamo: string, position: 'initial' | 'final' | 'any' = 
   if (jamo === 'ㅇ' && position === 'initial') return 'silent';
   return JAMO_SOUNDS[jamo] ?? '';
 }
+
+const RR_INITIAL: Record<string, string> = {
+  ㄱ: 'g',
+  ㄲ: 'kk',
+  ㄴ: 'n',
+  ㄷ: 'd',
+  ㄸ: 'tt',
+  ㄹ: 'r',
+  ㅁ: 'm',
+  ㅂ: 'b',
+  ㅃ: 'pp',
+  ㅅ: 's',
+  ㅆ: 'ss',
+  ㅇ: '',
+  ㅈ: 'j',
+  ㅉ: 'jj',
+  ㅊ: 'ch',
+  ㅋ: 'k',
+  ㅌ: 't',
+  ㅍ: 'p',
+  ㅎ: 'h',
+};
+const RR_FINAL: Record<string, string> = {
+  ㄱ: 'k',
+  ㄲ: 'k',
+  ㅋ: 'k',
+  ㄳ: 'k',
+  ㄺ: 'k',
+  ㄴ: 'n',
+  ㄵ: 'n',
+  ㄶ: 'n',
+  ㄷ: 't',
+  ㅅ: 't',
+  ㅆ: 't',
+  ㅈ: 't',
+  ㅊ: 't',
+  ㅌ: 't',
+  ㅎ: 't',
+  ㄹ: 'l',
+  ㄼ: 'l',
+  ㄽ: 'l',
+  ㄾ: 'l',
+  ㅀ: 'l',
+  ㅁ: 'm',
+  ㄻ: 'm',
+  ㅂ: 'p',
+  ㅍ: 'p',
+  ㅄ: 'p',
+  ㄿ: 'p',
+  ㅇ: 'ng',
+};
+
+/** How one block sounds on its own, in Revised Romanization: 한 -> han, 글 -> geul. */
+export function romanizeSyllable(syllable: string): string {
+  const p = decomposeSyllable(syllable);
+  if (!p) return '';
+  return RR_INITIAL[p.initial] + (JAMO_SOUNDS[p.vowel] ?? '') + (p.final ? RR_FINAL[p.final] : '');
+}

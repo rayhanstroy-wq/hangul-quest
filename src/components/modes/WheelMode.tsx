@@ -14,7 +14,7 @@ import { Coach, mistakeNote, Slots, SYLLABLE_POOL, ToolButton, Toolbar, type Mod
  * two; swipe through them in order (or tap them) to spell the word.
  */
 export function WheelMode({ word, width, onSolved }: ModeProps) {
-  const [puzzle, setPuzzle] = useState<ConnectPuzzle>(() => createConnect(word.korean, SYLLABLE_POOL));
+  const [puzzle, setPuzzle] = useState<ConnectPuzzle>(() => createConnect(word.korean, SYLLABLE_POOL, Math.random, word.romanization));
   const [picked, setPicked] = useState<string[]>([]);
   const [mistakes, setMistakes] = useState(0);
   const [hints, setHints] = useState(0);
@@ -118,7 +118,7 @@ export function WheelMode({ word, width, onSolved }: ModeProps) {
         items={puzzle.items.map((i) => ({
           id: i.id,
           label: i.label,
-          sub: letters ? jamoSound(i.label, i.label === puzzle.target[0] ? 'initial' : 'any') : undefined,
+          sub: letters ? jamoSound(i.label, i.label === puzzle.target[0] ? 'initial' : 'any') : i.sound,
         }))}
         picked={picked}
         centre={letters ? previewSyllable(labels) : labels.join('')}

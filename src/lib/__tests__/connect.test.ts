@@ -46,3 +46,15 @@ test('a wrong path is not solved and gives no hint until cleared', () => {
   assert.equal(correctPrefix(['랑', '사'], p.target), 0);
   assert.equal(isSolved(['랑', '사'], p.target), false);
 });
+
+test('syllable blocks show how they sound', async () => {
+  const { romanizeSyllable } = await import('../hangul.ts');
+  assert.equal(romanizeSyllable('한'), 'han');
+  assert.equal(romanizeSyllable('글'), 'geul');
+  assert.equal(romanizeSyllable('국'), 'guk');
+  assert.equal(romanizeSyllable('어'), 'eo');
+  assert.equal(romanizeSyllable('맛'), 'mat');
+  const p = createConnect('맛있어요', pool, seededRng(4), 'ma-si-sseo-yo');
+  assert.equal(p.items.find((i) => i.label === '맛')!.sound, 'ma', 'sound in this word');
+  for (const i of p.items) assert.ok(i.sound, `${i.label} has a sound`);
+});

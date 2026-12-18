@@ -5,12 +5,14 @@
  *
  * One-syllable words (물, 역 ...) use their letters instead: ㅁ → ㅜ → ㄹ.
  */
-import { isSyllable, wordToJamo } from './hangul.ts';
+import { isSyllable, romanizeSyllable, wordToJamo } from './hangul.ts';
 import { shuffle, tilesForBlock, type Rng } from './puzzle.ts';
 
 export interface ConnectItem {
   id: string;
   label: string;
+  /** How the block sounds, shown under it (syllable mode only). */
+  sound?: string;
 }
 
 export interface ConnectPuzzle {
@@ -20,7 +22,11 @@ export interface ConnectPuzzle {
   unit: 'syllables' | 'letters';
 }
 
-export function createConnect(word: string, decoyPool: string[], rng: Rng = Math.random): ConnectPuzzle {
+/**
+ * @param romanization the word's sound guide split by syllable ("han-geul"),
+ *   so blocks show how they sound in this word (맛 in 맛있어요 is "ma").
+ */
+export function createConnect(word: string, decoyPool: string[], rng: Rng = Math.random, romanization = ''): ConnectPuzzle {
   const syllables = Array.from(word).filter(isSyllable);
   if (syllables.length <= 1) {
     const letters = wordToJamo(word)[0] ?? [];
@@ -29,8 +35,14 @@ export function createConnect(word: string, decoyPool: string[], rng: Rng = Math
   }
   const decoyCount = syllables.length >= 4 ? 1 : 2;
   const decoys = shuffle(Array.from(new Set(decoyPool.filter((s) => !syllables.includes(s)))), rng).slice(0, decoyCount);
+  const parts = romanization.split('-');
+  const sounds = parts.length === syllables.length ? parts : syllables.map(romanizeSyllable);
   const items = shuffle(
-    [...syllables, ...decoys].map((label, i) => ({ id: `s${i}`, label })),
+    [...syllables, ...decoys].map((label, i) => ({
+      id: `s${i}`,
+      label,
+      sound: i < syllables.length ? sounds[i] : romanizeSyllable(label),
+    })),
     rng,
   );
   return { target: syllables, items, unit: 'syllables' };
