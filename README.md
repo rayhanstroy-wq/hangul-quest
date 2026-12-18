@@ -21,18 +21,19 @@ npx expo start --web    # play it in a browser
 ```bash
 npm run typecheck       # TypeScript
 npx eslint src          # lint
-npm test                # 24 unit tests: Hangul engine, puzzle engine, content, progress rules
+npm test                # 33 unit tests: Hangul, puzzle, swipe wheel, keyboard, content, progress rules
 npx expo export --platform android   # proves the Android bundle compiles
 ```
 
 ## How the game works
 
-1. The player is shown a meaning ("Hello") and hears the word.
-2. Each syllable block is built on a wheel of letters: its own letters plus two look-alike decoys (ㅓ for ㅏ, ㅋ for ㄱ...).
-3. Letters must be connected in writing order (first consonant → vowel → bottom consonant). Tap them one by one, or swipe through them in one stroke. The centre of the wheel shows the block forming live: ㅎ → 하 → 한.
-4. Wrong letters shake and count as mistakes; a hint highlights the next letter.
-5. Finishing a word saves it to **My Words**, gives XP (+10, +5 more with no mistakes) and counts toward the daily quest.
-6. Finishing a level's 3 words gives stars (based on perfect words), a first-clear bonus (+20 XP) and unlocks the next level.
+Before each level the player picks one of three ways to play (the last choice is remembered):
+
+1. **Swipe Wheel**: the word's syllable blocks (plus a decoy or two) sit in a circle. Swipe through them in order in one stroke (or tap them) to spell the word: 한 → 글. One-syllable words use their letters instead (ㅁ → ㅜ → ㄹ). A wrong word shakes and resets. Hint, Mix and Clear buttons help.
+2. **Letter Blocks**: each syllable is built from its letters on a grid of tiles with two look-alike decoys (ㅓ for ㅏ, ㅋ for ㄱ...), in writing order: first consonant → vowel → bottom consonant. Tap or swipe; the block forms live: ㅎ → 하 → 한.
+3. **Hangul Keyboard**: a full, colourful Korean keyboard (standard 2-set layout, ⇧ for double consonants). Letters join into blocks as you type, exactly like a phone keyboard (ㄱ ㅗ ㅏ → 과). Press Check; blocks in the right place turn green.
+
+In every mode: wrong answers count as mistakes, a hint shows the next step, finishing a word saves it to **My Words** and gives XP (+10, +5 more with no mistakes or hints), and finishing a level's 3 words gives stars, a first-clear bonus (+20 XP) and unlocks the next level.
 
 ## Project layout
 
@@ -46,13 +47,16 @@ src/
     (tabs)/map.tsx          quest map: 9 units, 19 levels, locked/current/done
     (tabs)/vocabulary.tsx   saved words with search and unit filters
     (tabs)/profile.tsx      stats, achievements, settings, reset
-    play/[levelId].tsx      the puzzle game, word reveal, level complete
+    play/[levelId].tsx      mode picker, the game, word reveal, level complete
     word/[wordId].tsx       word details (audio, example, how it's built)
-  components/               Mascot (Gabi), Tile, LetterWheel, WordCard, Confetti, ui kit, icons
+  components/               Mascot (Gabi), Tile, TileBoard (circle/grid + swipe), WordCard, Confetti, ui kit, icons
+  components/modes/         WheelMode, BlocksMode, KeyboardMode
   data/content.ts           the vocabulary database: 57 hand-checked words, 9 units
   data/achievements.ts      12 achievements computed from progress
   lib/hangul.ts             Unicode Hangul composition / decomposition
-  lib/puzzle.ts             puzzle engine (pure, tested)
+  lib/puzzle.ts             letter-blocks engine (pure, tested)
+  lib/connect.ts            swipe-wheel engine (pure, tested)
+  lib/ime.ts                Korean keyboard engine: letters -> blocks (pure, tested)
   lib/progress.ts           XP, streak, daily quest, level results (pure, tested)
   lib/feedback.ts           haptics and Korean text-to-speech
   state/ProgressContext.tsx loads/saves progress on the device

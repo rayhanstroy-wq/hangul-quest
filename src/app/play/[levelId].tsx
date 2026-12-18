@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Confetti } from '@/components/Confetti';
 import { SpeakerIcon } from '@/components/icons';
-import { LetterWheel } from '@/components/LetterWheel';
-import { Mascot, type MascotMood } from '@/components/Mascot';
-import { Tile } from '@/components/Tile';
+import { BlocksMode } from '@/components/modes/BlocksMode';
+import { KeyboardMode } from '@/components/modes/KeyboardMode';
+import { MODE_TITLE, MODES, type GameMode } from '@/components/modes/shared';
+import { WheelMode } from '@/components/modes/WheelMode';
+import { Mascot } from '@/components/Mascot';
 import { Button, Chip, IconButton, ProgressBar, Screen } from '@/components/ui';
 import { WordCard } from '@/components/WordCard';
 import { newlyUnlocked, type Achievement } from '@/data/achievements';
 import { ALL_LEVELS, getLevel, getUnit, getWord, isLevelUnlocked, type Word } from '@/data/content';
 import { haptic, speakKorean } from '@/lib/feedback';
-import { applyHint, createPuzzle, currentPreview, hintTile, isPerfect, pickTile, type PuzzleState, type PuzzleTile } from '@/lib/puzzle';
 import { recordLevelComplete, recordWordBuilt, XP_LEVEL_BONUS, type ProgressState } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, shadow, spacing, type } from '@/theme';
 
-type Phase = 'build' | 'reveal' | 'complete';
+type Phase = 'choose' | 'build' | 'reveal' | 'complete';
 
 interface WordResult {
   wordId: string;
@@ -67,83 +68,38 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
 
   const [startState] = useState<ProgressState>(state);
   const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<Phase>('build');
-  const [puzzle, setPuzzle] = useState<PuzzleState>(() => createPuzzle(words[0].korean));
+  const [phase, setPhase] = useState<Phase>('choose');
+  const [mode, setMode] = useState<GameMode>(state.settings.preferredMode);
   const [results, setResults] = useState<WordResult[]>([]);
-  const [shake, setShake] = useState<Record<string, number>>({});
-  const [hintId, setHintId] = useState<string | null>(null);
-  const [mood, setMood] = useState<MascotMood>('happy');
   const [levelXp, setLevelXp] = useState(0);
   const [stars, setStars] = useState(0);
-  const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const word = words[index];
-  const blocksDone =
-    puzzle.built.length + (puzzle.done ? 0 : puzzle.picked.length / Math.max(1, puzzle.blocks[puzzle.blockIndex]?.length ?? 1));
-  const overall = (index + (phase === 'build' ? blocksDone / Math.max(1, puzzle.blocks.length) : 1)) / words.length;
+  const overall = (index + (phase === 'reveal' ? 1 : 0)) / words.length;
+  const boardWidth = Math.min(width - spacing.xl * 2, 380);
 
-  useEffect(
-    () => () => {
-      if (moodTimer.current) clearTimeout(moodTimer.current);
-    },
-    [],
-  );
-
-  const flashMood = (m: MascotMood, ms = 900) => {
-    setMood(m);
-    if (moodTimer.current) clearTimeout(moodTimer.current);
-    moodTimer.current = setTimeout(() => setMood('happy'), ms);
+  const start = (m: GameMode) => {
+    haptic('medium');
+    setMode(m);
+    update((s) => ({ ...s, settings: { ...s.settings, preferredMode: m } }));
+    setPhase('build');
   };
 
-  const onPick = (tileId: string) => {
-    if (phase !== 'build') return;
-    const { state: next, result } = pickTile(puzzle, tileId);
-    setPuzzle(next);
-    if (result === 'wrong') {
-      haptic('error');
-      setShake((s) => ({ ...s, [tileId]: (s[tileId] ?? 0) + 1 }));
-      flashMood('sad');
-      return;
-    }
-    if (result === 'ignored') return;
-    setHintId(null);
-    if (result === 'correct') {
-      haptic('select');
-    } else if (result === 'block-complete') {
-      haptic('medium');
-      flashMood('wow', 700);
-    } else if (result === 'word-complete') {
-      haptic('success');
-      const mistakes = next.mistakes + next.hintsUsed;
-      const gained = recordWordBuilt(state, word.id, mistakes).xpGained;
-      update((s) => recordWordBuilt(s, word.id, mistakes).state);
-      setTimeout(() => {
-        setResults((r) => [...r, { wordId: word.id, perfect: isPerfect(next), xp: gained }]);
-        setPhase('reveal');
-        setMood('cheer');
-        speakKorean(word.korean);
-      }, 550);
-    }
-  };
-
-  const onHint = () => {
-    const t = hintTile(puzzle);
-    if (!t) return;
-    haptic('light');
-    setHintId(t.id);
-    setPuzzle((p) => applyHint(p));
+  const onSolved = ({ mistakes, hints }: { mistakes: number; hints: number }) => {
+    const penalty = mistakes + hints;
+    const gained = recordWordBuilt(state, word.id, penalty).xpGained;
+    update((s) => recordWordBuilt(s, word.id, penalty).state);
+    setResults((r) => [...r, { wordId: word.id, perfect: penalty === 0, xp: gained }]);
+    setPhase('reveal');
+    speakKorean(word.korean);
   };
 
   const onContinue = () => {
     if (index + 1 < words.length) {
       setIndex(index + 1);
-      setPuzzle(createPuzzle(words[index + 1].korean));
-      setHintId(null);
-      setMood('happy');
       setPhase('build');
       return;
     }
-    // Level finished.
     const perfectCount = results.filter((r) => r.perfect).length;
     const outcome = recordLevelComplete(state, level.id, perfectCount, words.length);
     update((s) => recordLevelComplete(s, level.id, perfectCount, words.length).state);
@@ -153,7 +109,6 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     haptic('success');
   };
 
-  /* ---------------------------- complete ---------------------------- */
   if (phase === 'complete') {
     return (
       <LevelComplete
@@ -168,13 +123,12 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     );
   }
 
-  /* ----------------------------- header ----------------------------- */
   const header = (
     <View style={styles.header}>
       <IconButton glyph="✕" label="Leave level" onPress={onClose} />
       <View style={styles.headerMid}>
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {unit.emoji} Level {level.number} · {level.title}
+          {unit.emoji} Level {level.number} · {phase === 'choose' ? level.title : MODE_TITLE[mode]}
         </Text>
         <ProgressBar progress={overall} height={10} color={colors.coral} />
       </View>
@@ -182,7 +136,48 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     </View>
   );
 
-  /* ----------------------------- reveal ----------------------------- */
+  if (phase === 'choose') {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        {header}
+        <ScrollView contentContainerStyle={styles.chooseContent}>
+          <View style={styles.revealTop}>
+            <Mascot size={86} mood="happy" />
+            <View style={styles.flex}>
+              <Text style={styles.unlocked}>How do you want to play?</Text>
+              <Text style={type.caption}>
+                {words.length} words · {level.title}. You can switch next level.
+              </Text>
+            </View>
+          </View>
+          {MODES.map((m, i) => {
+            const selected = m.id === mode;
+            return (
+              <Pressable
+                key={m.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${m.title}. ${m.description}`}
+                onPress={() => start(m.id)}
+                style={({ pressed }) => [styles.modeCard, selected && styles.modeCardOn, pressed && { transform: [{ scale: 0.98 }] }]}
+              >
+                <View style={[styles.modeIcon, { backgroundColor: [colors.lavender, colors.successSoft, colors.xpSoft][i] }]}>
+                  <Text style={styles.modeEmoji}>{m.emoji}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={type.subheading}>
+                    {i + 1}. {m.title}
+                  </Text>
+                  <Text style={styles.modeDesc}>{m.description}</Text>
+                </View>
+                {selected ? <Text style={styles.lastPlayed}>Last{'\n'}played</Text> : <Text style={styles.chev}>›</Text>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </Screen>
+    );
+  }
+
   if (phase === 'reveal') {
     const last = results[results.length - 1];
     return (
@@ -210,24 +205,11 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     );
   }
 
-  /* ------------------------------ build ----------------------------- */
-  const target = puzzle.blocks[puzzle.blockIndex] ?? [];
-  const step = puzzle.picked.length;
-  const instruction = puzzle.done
-    ? 'You built it!'
-    : step === 0
-      ? 'Start with the first consonant'
-      : step === 1
-        ? 'Now connect the vowel'
-        : 'Add the bottom consonant';
-  const wheelSize = Math.min(width - spacing.xl * 2, 330);
-  const positionOf = (t: PuzzleTile): 'initial' | 'final' | 'any' =>
-    t.jamo === target[0] ? 'initial' : t.jamo === target[2] ? 'final' : 'any';
-
+  const ModeView = mode === 'wheel' ? WheelMode : mode === 'blocks' ? BlocksMode : KeyboardMode;
   return (
     <Screen edges={['top', 'bottom']}>
       {header}
-      <ScrollView contentContainerStyle={styles.buildContent} scrollEnabled={false}>
+      <ScrollView contentContainerStyle={styles.buildContent} scrollEnabled={mode === 'keyboard'} keyboardShouldPersistTaps="handled">
         <View style={styles.promptCard}>
           <View style={styles.flex}>
             <Text style={styles.overline}>
@@ -245,59 +227,10 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
             <SpeakerIcon color={colors.white} size={24} />
           </Pressable>
         </View>
-
-        {/* syllable slots */}
-        <View style={styles.slots}>
-          {puzzle.blocks.map((_, i) => {
-            const isDone = i < puzzle.built.length;
-            const isActive = i === puzzle.blockIndex && !puzzle.done;
-            return (
-              <View key={i} style={[styles.slot, isActive && styles.slotActive, isDone && styles.slotDone]}>
-                {isDone ? (
-                  <Tile label={puzzle.built[i]} color="mint" size={slotSize(puzzle.blocks.length)} pop />
-                ) : (
-                  <Text style={[styles.slotText, { fontSize: slotSize(puzzle.blocks.length) * 0.5 }]}>
-                    {isActive ? currentPreview(puzzle) || '?' : ''}
-                  </Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
-
-        <View style={styles.coach}>
-          <Mascot size={54} mood={mood} bounce={false} />
-          <Text style={styles.coachText}>{mood === 'sad' ? 'Not that one. Try another letter!' : instruction}</Text>
-        </View>
-
-        <LetterWheel
-          tiles={puzzle.tiles}
-          picked={puzzle.picked}
-          preview={currentPreview(puzzle)}
-          size={wheelSize}
-          hintId={hintId}
-          shake={shake}
-          positionOf={positionOf}
-          onPick={onPick}
-        />
-        <Text style={styles.swipeHint}>Tap the letters in order, or swipe to connect them</Text>
+        <ModeView key={`${word.id}-${mode}`} word={word} width={boardWidth} onSolved={onSolved} />
       </ScrollView>
-      <View style={styles.bottomBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Show a hint" onPress={onHint} style={styles.hintBtn}>
-          <Text style={styles.hintText}>💡 Hint</Text>
-        </Pressable>
-        <Text style={type.caption}>
-          {puzzle.mistakes === 0 && puzzle.hintsUsed === 0
-            ? 'Perfect so far ✨'
-            : `${puzzle.mistakes} mistake${puzzle.mistakes === 1 ? '' : 's'}${puzzle.hintsUsed ? ` · ${puzzle.hintsUsed} hint${puzzle.hintsUsed === 1 ? '' : 's'}` : ''}`}
-        </Text>
-      </View>
     </Screen>
   );
-}
-
-function slotSize(blocks: number) {
-  return blocks <= 3 ? 56 : blocks === 4 ? 48 : 42;
 }
 
 /* ------------------------------------------------------------------ */
@@ -526,6 +459,24 @@ const styles = StyleSheet.create({
   },
   hintBtn: { backgroundColor: colors.xpSoft, paddingHorizontal: spacing.lg, paddingVertical: 10, borderRadius: radius.pill },
   hintText: { fontFamily: fonts.black, color: colors.ink, fontSize: 15 },
+  chooseContent: { padding: spacing.xl, gap: spacing.md },
+  modeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: 2,
+    borderColor: colors.border,
+    ...shadow(1),
+  },
+  modeCardOn: { borderColor: colors.primary },
+  modeIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  modeEmoji: { fontSize: 28 },
+  modeDesc: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.inkSoft, marginTop: 2 },
+  lastPlayed: { fontFamily: fonts.black, fontSize: 10, color: colors.primary, textAlign: 'center' },
+  chev: { fontFamily: fonts.black, fontSize: 26, color: colors.muted },
   revealContent: { padding: spacing.xl, gap: spacing.lg },
   revealTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   unlocked: { fontFamily: fonts.black, fontSize: 24, color: colors.primary },

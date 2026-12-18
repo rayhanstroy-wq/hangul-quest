@@ -23,6 +23,7 @@ export interface Settings {
   sound: boolean;
   haptics: boolean;
   showRomanization: boolean;
+  preferredMode: 'wheel' | 'blocks' | 'keyboard';
 }
 
 export interface ProgressState {
@@ -81,7 +82,7 @@ export function initialProgress(today = dateKey()): ProgressState {
     achievements: {},
     questsClaimed: 0,
     perfectWords: 0,
-    settings: { sound: true, haptics: true, showRomanization: true },
+    settings: { sound: true, haptics: true, showRomanization: true, preferredMode: 'wheel' },
   };
 }
 
