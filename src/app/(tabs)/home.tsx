@@ -2,7 +2,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Mascot } from '@/components/Mascot';
 import { Button, Card, Chip, ProgressBar, Screen } from '@/components/ui';
-import { ALL_LEVELS, getUnit, nextLevel, UNITS } from '@/data/content';
+import { ModeSwitch } from '@/components/modes/ModeSwitch';
+import { getUnit, nextLevel, PATH_LEVELS, UNITS, WORDS, type GameMode } from '@/data/content';
 import { haptic } from '@/lib/feedback';
 import { addDays, claimDailyQuest, currentStreak, dailyQuestReady, dateKey, rankFor, rollDay } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
@@ -23,10 +24,16 @@ export default function Home() {
   const daily = rollDay(state, today).daily;
   const streak = currentStreak(state, today);
   const { rank, into, needed } = rankFor(state.xp);
-  const next = nextLevel(state.completedLevels);
+  const mode = state.settings.preferredMode;
+  const levels = PATH_LEVELS[mode];
+  const next = nextLevel(state.completedLevels, mode);
   const unit = getUnit(next.unitId)!;
-  const doneCount = Object.keys(state.completedLevels).length;
-  const allDone = doneCount >= ALL_LEVELS.length;
+  const doneCount = levels.filter((l) => state.completedLevels[l.id]).length;
+  const allDone = doneCount >= levels.length;
+  const setMode = (m: GameMode) => {
+    haptic('select');
+    update((s) => ({ ...s, settings: { ...s.settings, preferredMode: m } }));
+  };
   const questReady = dailyQuestReady(state, today);
 
   // Last 7 days, oldest first, for the streak row.
@@ -69,18 +76,19 @@ export default function Home() {
 
         {/* Continue learning */}
         <Card style={styles.continueCard}>
+          <ModeSwitch mode={mode} onChange={setMode} style={{ marginBottom: spacing.md }} />
           <View style={styles.rowBetween}>
             <Text style={styles.unitTag}>
               {unit.emoji} Unit {unit.number} · {unit.title}
             </Text>
             <Text style={type.caption}>
-              {doneCount}/{ALL_LEVELS.length} levels
+              {doneCount}/{levels.length} levels
             </Text>
           </View>
           <Text style={[type.heading, { marginTop: spacing.xs }]}>
-            {allDone ? 'Every level cleared! 🎉' : `Level ${next.number}: ${next.title}`}
+            {allDone ? 'Every level cleared! 🎉' : `Level ${next.index}: ${next.title}`}
           </Text>
-          <ProgressBar progress={doneCount / ALL_LEVELS.length} style={{ marginVertical: spacing.md }} />
+          <ProgressBar progress={doneCount / levels.length} style={{ marginVertical: spacing.md }} />
           <Button
             label={allDone ? 'Replay a level' : doneCount === 0 ? 'Start learning' : 'Continue learning'}
             onPress={() => (allDone ? router.push('/map') : router.push({ pathname: '/play/[levelId]', params: { levelId: next.id } }))}
@@ -162,7 +170,7 @@ export default function Home() {
         </View>
 
         <Text style={styles.footnote}>
-          {UNITS.length} units · {ALL_LEVELS.length} levels of real-life Korean
+          {UNITS.length} topics · {WORDS.length} everyday words · 3 ways to play
         </Text>
       </ScrollView>
     </Screen>

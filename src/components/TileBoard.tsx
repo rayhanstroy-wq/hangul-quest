@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { Tile } from '@/components/Tile';
 import { colors, type TileColor } from '@/theme';
@@ -204,11 +204,14 @@ export function TileBoard({ items, picked, layout, width, centre, hintId, shake,
           <View
             key={t.id}
             pointerEvents="none"
-            style={{ position: 'absolute', left: p.x - tileSize / 2, top: p.y - tileSize / 2 - tileSize * 0.04 }}
+            style={{
+              position: 'absolute',
+              left: p.x - tileSize / 2,
+              top: p.y - tileSize / 2 - tileSize * 0.04,
+              zIndex: hintId === t.id ? 10 : 1,
+            }}
           >
-            {hintId === t.id ? (
-              <View style={[styles.hintGlow, { width: tileSize + 16, height: tileSize + 16, borderRadius: tileSize * 0.35 }]} />
-            ) : null}
+            {hintId === t.id ? <HintGlow size={tileSize} /> : null}
             <Tile
               label={t.label}
               sub={t.sub}
@@ -218,10 +221,61 @@ export function TileBoard({ items, picked, layout, width, centre, hintId, shake,
               shakeKey={shake[t.id]}
               pop
             />
+            {hintId === t.id ? <HintGlow size={tileSize} finger /> : null}
           </View>
         );
       })}
     </View>
+  );
+}
+
+/**
+ * A bright, pulsing golden halo with a pointing finger: makes the hinted tile
+ * impossible to miss.
+ */
+function HintGlow({ size, finger }: { size: number; finger?: boolean }) {
+  const pulse = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  const pad = 14;
+  const box = { width: size + pad * 2, height: size + pad * 2, borderRadius: size * 0.42, left: -pad, top: -pad };
+  if (finger) {
+    return (
+      <Animated.Text
+        pointerEvents="none"
+        style={[
+          styles.hintFinger,
+          { left: size * 0.62, top: size * 0.58 },
+          { transform: [{ translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [6, -2] }) }] },
+        ]}
+      >
+        👆
+      </Animated.Text>
+    );
+  }
+  return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.hintHalo,
+          box,
+          {
+            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] }),
+            transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.12] }) }],
+          },
+        ]}
+      />
+      <View pointerEvents="none" style={[styles.hintRing, box]} />
+    </>
   );
 }
 
@@ -242,5 +296,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   centreText: { fontWeight: '900', color: colors.ink },
-  hintGlow: { position: 'absolute', left: -8, top: -8, backgroundColor: colors.sun, opacity: 0.55 },
+  hintHalo: {
+    position: 'absolute',
+    backgroundColor: colors.sun,
+    shadowColor: colors.sun,
+    shadowOpacity: 0.9,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  hintRing: { position: 'absolute', borderWidth: 4, borderColor: colors.sunDark },
+  hintFinger: { position: 'absolute', fontSize: 30, zIndex: 5 },
 });

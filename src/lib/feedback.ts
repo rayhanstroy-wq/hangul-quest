@@ -5,7 +5,7 @@
  * It is free, works offline once the voice is installed, and needs no audio
  * files. Settings (sound / vibration on or off) are applied with configure().
  */
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 
@@ -39,26 +39,85 @@ export function haptic(kind: HapticKind = 'light') {
   run().catch(() => {});
 }
 
-/** Reads Korean text aloud. Returns false when sound is turned off. */
-export function speakKorean(text: string, opts: { slow?: boolean; onDone?: () => void } = {}): boolean {
-  if (!soundOn) return false;
-  void Speech.stop();
-  Speech.speak(text, {
-    language: 'ko-KR',
-    rate: opts.slow ? 0.6 : 0.9,
-    onDone: opts.onDone,
-    onStopped: opts.onDone,
-    onError: () => opts.onDone?.(),
-  });
-  return true;
+/* ------------------------------------------------------------------ */
+/* Korean voice                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The phone's best Korean voice. Phones often have several; without picking
+ * one explicitly, some fall back to an English voice that mangles Korean.
+ * Preference: high-quality voices first, and ones that work offline.
+ */
+let koreanVoice: string | undefined;
+let voiceLookup: Promise<string | undefined> | null = null;
+
+function rankVoice(v: Speech.Voice): number {
+  let score = 0;
+  if (v.quality === Speech.VoiceQuality.Enhanced) score += 4;
+  const id = v.identifier.toLowerCase();
+  if (id.includes('local')) score += 2; // works without internet
+  if (id.includes('network')) score += 1; // natural, but needs internet
+  if (v.language.toLowerCase().replace('_', '-') === 'ko-kr') score += 1;
+  return score;
+}
+
+export function findKoreanVoice(): Promise<string | undefined> {
+  if (!voiceLookup) {
+    voiceLookup = Speech.getAvailableVoicesAsync()
+      .then((voices) => {
+        const ko = voices.filter((v) => v.language?.toLowerCase().startsWith('ko'));
+        ko.sort((a, b) => rankVoice(b) - rankVoice(a));
+        koreanVoice = ko[0]?.identifier;
+        return koreanVoice;
+      })
+      .catch(() => undefined);
+  }
+  return voiceLookup;
+}
+
+/** Looks again, e.g. after the player installed a Korean voice. */
+export function refreshKoreanVoice(): Promise<string | undefined> {
+  voiceLookup = null;
+  koreanVoice = undefined;
+  return findKoreanVoice();
 }
 
 /** True when the device has at least one Korean voice installed. */
 export async function hasKoreanVoice(): Promise<boolean> {
+  return !!(await findKoreanVoice());
+}
+
+/** Opens the phone's text-to-speech settings, where a Korean voice can be downloaded (Android). */
+export async function openVoiceSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
   try {
-    const voices = await Speech.getAvailableVoicesAsync();
-    return voices.some((v) => v.language?.toLowerCase().startsWith('ko'));
+    await Linking.sendIntent('com.android.settings.TTS_SETTINGS');
+    return true;
   } catch {
-    return false;
+    try {
+      await Linking.openSettings();
+      return true;
+    } catch {
+      return false;
+    }
   }
+}
+
+/** Reads Korean text aloud with a native Korean voice. Returns false when sound is turned off. */
+export function speakKorean(text: string, opts: { slow?: boolean; onDone?: () => void } = {}): boolean {
+  if (!soundOn) return false;
+  void Speech.stop();
+  const say = () =>
+    Speech.speak(text, {
+      language: 'ko-KR',
+      voice: koreanVoice,
+      rate: opts.slow ? 0.6 : 0.88,
+      pitch: 1,
+      onDone: opts.onDone,
+      onStopped: opts.onDone,
+      onError: () => opts.onDone?.(),
+    });
+  if (voiceLookup) say();
+  else void findKoreanVoice().then(say);
+  return true;
 }

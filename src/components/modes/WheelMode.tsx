@@ -121,7 +121,6 @@ export function WheelMode({ word, width, onSolved }: ModeProps) {
           sub: letters ? jamoSound(i.label, i.label === puzzle.target[0] ? 'initial' : 'any') : i.sound,
         }))}
         picked={picked}
-        centre={letters ? previewSyllable(labels) : labels.join('')}
         hintId={hintId}
         shake={shake}
         onPick={onPick}

@@ -5,19 +5,20 @@ import { Confetti } from '@/components/Confetti';
 import { SpeakerIcon } from '@/components/icons';
 import { BlocksMode } from '@/components/modes/BlocksMode';
 import { KeyboardMode } from '@/components/modes/KeyboardMode';
-import { MODE_TITLE, MODES, type GameMode } from '@/components/modes/shared';
+import { MODE_TITLE } from '@/components/modes/shared';
 import { WheelMode } from '@/components/modes/WheelMode';
 import { Mascot } from '@/components/Mascot';
 import { Button, Chip, IconButton, ProgressBar, Screen } from '@/components/ui';
+import { VoiceCheck } from '@/components/VoiceCheck';
 import { WordCard } from '@/components/WordCard';
 import { newlyUnlocked, type Achievement } from '@/data/achievements';
-import { ALL_LEVELS, getLevel, getUnit, getWord, isLevelUnlocked, type Word } from '@/data/content';
+import { getLevel, getPathUnit, getUnit, getWord, isLevelUnlocked, levelAfter, type Word } from '@/data/content';
 import { haptic, speakKorean } from '@/lib/feedback';
 import { recordLevelComplete, recordWordBuilt, XP_LEVEL_BONUS, type ProgressState } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, shadow, spacing, type } from '@/theme';
 
-type Phase = 'choose' | 'build' | 'reveal' | 'complete';
+type Phase = 'build' | 'reveal' | 'complete';
 
 interface WordResult {
   wordId: string;
@@ -68,8 +69,8 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
 
   const [startState] = useState<ProgressState>(state);
   const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<Phase>('choose');
-  const [mode, setMode] = useState<GameMode>(state.settings.preferredMode);
+  const [phase, setPhase] = useState<Phase>('build');
+  const mode = level.mode;
   const [results, setResults] = useState<WordResult[]>([]);
   const [levelXp, setLevelXp] = useState(0);
   const [stars, setStars] = useState(0);
@@ -78,12 +79,11 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
   const overall = (index + (phase === 'reveal' ? 1 : 0)) / words.length;
   const boardWidth = Math.min(width - spacing.xl * 2, 380);
 
-  const start = (m: GameMode) => {
-    haptic('medium');
-    setMode(m);
-    update((s) => ({ ...s, settings: { ...s.settings, preferredMode: m } }));
-    setPhase('build');
-  };
+  // Remember the mode being played, so Home and the map open on it next time.
+  useEffect(() => {
+    if (state.settings.preferredMode !== mode) update((s) => ({ ...s, settings: { ...s.settings, preferredMode: mode } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   const onSolved = ({ mistakes, hints }: { mistakes: number; hints: number }) => {
     const penalty = mistakes + hints;
@@ -128,55 +128,13 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
       <IconButton glyph="✕" label="Leave level" onPress={onClose} />
       <View style={styles.headerMid}>
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {unit.emoji} Level {level.number} · {phase === 'choose' ? level.title : MODE_TITLE[mode]}
+          {unit.emoji} Level {level.index} · {MODE_TITLE[mode]}
         </Text>
         <ProgressBar progress={overall} height={10} color={colors.coral} />
       </View>
       <Chip icon="⭐" label={String(state.xp)} />
     </View>
   );
-
-  if (phase === 'choose') {
-    return (
-      <Screen edges={['top', 'bottom']}>
-        {header}
-        <ScrollView contentContainerStyle={styles.chooseContent}>
-          <View style={styles.revealTop}>
-            <Mascot size={86} mood="happy" />
-            <View style={styles.flex}>
-              <Text style={styles.unlocked}>How do you want to play?</Text>
-              <Text style={type.caption}>
-                {words.length} words · {level.title}. You can switch next level.
-              </Text>
-            </View>
-          </View>
-          {MODES.map((m, i) => {
-            const selected = m.id === mode;
-            return (
-              <Pressable
-                key={m.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${m.title}. ${m.description}`}
-                onPress={() => start(m.id)}
-                style={({ pressed }) => [styles.modeCard, selected && styles.modeCardOn, pressed && { transform: [{ scale: 0.98 }] }]}
-              >
-                <View style={[styles.modeIcon, { backgroundColor: [colors.lavender, colors.successSoft, colors.xpSoft][i] }]}>
-                  <Text style={styles.modeEmoji}>{m.emoji}</Text>
-                </View>
-                <View style={styles.flex}>
-                  <Text style={type.subheading}>
-                    {i + 1}. {m.title}
-                  </Text>
-                  <Text style={styles.modeDesc}>{m.description}</Text>
-                </View>
-                {selected ? <Text style={styles.lastPlayed}>Last{'\n'}played</Text> : <Text style={styles.chev}>›</Text>}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </Screen>
-    );
-  }
 
   if (phase === 'reveal') {
     const last = results[results.length - 1];
@@ -192,6 +150,7 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
             </View>
           </View>
           <WordCard word={word} showRomanization={state.settings.showRomanization} />
+          {state.settings.sound ? <VoiceCheck onlyWhenMissing /> : null}
           <XpPill xp={last?.xp ?? 0} />
         </ScrollView>
         <View style={styles.footer}>
@@ -205,11 +164,44 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     );
   }
 
-  const ModeView = mode === 'wheel' ? WheelMode : mode === 'blocks' ? BlocksMode : KeyboardMode;
+  const listenButton = (small?: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Hear the word"
+      onPress={() => speakKorean(word.korean)}
+      style={({ pressed }) => [styles.listen, small && styles.listenSmall, pressed && { transform: [{ scale: 0.94 }] }]}
+    >
+      <SpeakerIcon color={colors.white} size={small ? 20 : 24} />
+    </Pressable>
+  );
+
+  if (mode === 'keyboard') {
+    // The keyboard takes the whole bottom of the screen; the guess grid fills the middle.
+    return (
+      <Screen edges={['top', 'bottom']}>
+        {header}
+        <View style={styles.promptCompact}>
+          <View style={styles.flex}>
+            <Text style={styles.overline}>
+              Word {index + 1} of {words.length} · Guess the Korean for
+            </Text>
+            <Text style={styles.meaningSmall} numberOfLines={2}>
+              {word.english}
+            </Text>
+            {state.settings.showRomanization ? <Text style={styles.roman}>sounds like "{word.romanization}"</Text> : null}
+          </View>
+          {listenButton(true)}
+        </View>
+        <KeyboardMode key={word.id} word={word} width={width} onSolved={onSolved} />
+      </Screen>
+    );
+  }
+
+  const ModeView = mode === 'wheel' ? WheelMode : BlocksMode;
   return (
     <Screen edges={['top', 'bottom']}>
       {header}
-      <ScrollView contentContainerStyle={styles.buildContent} scrollEnabled={mode === 'keyboard'} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.buildContent} scrollEnabled={false} keyboardShouldPersistTaps="handled">
         <View style={styles.promptCard}>
           <View style={styles.flex}>
             <Text style={styles.overline}>
@@ -218,14 +210,7 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
             <Text style={styles.meaning}>{word.english}</Text>
             {state.settings.showRomanization ? <Text style={styles.roman}>sounds like "{word.romanization}"</Text> : null}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Hear the word"
-            onPress={() => speakKorean(word.korean)}
-            style={({ pressed }) => [styles.listen, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <SpeakerIcon color={colors.white} size={24} />
-          </Pressable>
+          {listenButton()}
         </View>
         <ModeView key={`${word.id}-${mode}`} word={word} width={boardWidth} onSolved={onSolved} />
       </ScrollView>
@@ -295,10 +280,9 @@ function LevelComplete({
 }) {
   const { state } = useProgress();
   const level = getLevel(levelId)!;
-  const unit = getUnit(level.unitId)!;
+  const unit = getPathUnit(level.mode, level.unitId)!;
   const perfect = results.filter((r) => r.perfect).length;
-  const idx = ALL_LEVELS.findIndex((l) => l.id === levelId);
-  const next = ALL_LEVELS[idx + 1];
+  const next = levelAfter(levelId);
   const unitDone = unit.levels.filter((l) => state.completedLevels[l.id]).length;
   const nextUnit = next && next.unitId !== unit.id ? getUnit(next.unitId) : undefined;
 
@@ -355,7 +339,7 @@ function LevelComplete({
               {nextUnit
                 ? `Unit cleared! Next stop: ${nextUnit.emoji} ${nextUnit.title}`
                 : next
-                  ? `Next: Level ${next.number} · ${next.title}`
+                  ? `Next: Level ${next.index} · ${next.title}`
                   : 'You finished every level. Amazing!'}
             </Text>
           </View>
@@ -380,7 +364,7 @@ function LevelComplete({
       <View style={styles.footer}>
         {next ? (
           <Button
-            label="Continue"
+            label={`Next level (${next.index}) ›`}
             variant="gold"
             onPress={() => router.replace({ pathname: '/play/[levelId]', params: { levelId: next.id } })}
           />
@@ -424,6 +408,20 @@ const styles = StyleSheet.create({
   overline: { ...type.overline, fontSize: 11, color: colors.primary },
   meaning: { fontFamily: fonts.black, fontSize: 24, lineHeight: 30, color: colors.ink, marginTop: 2 },
   roman: { fontFamily: fonts.bold, fontSize: 14, color: colors.muted, marginTop: 2 },
+  promptCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    ...shadow(1),
+  },
+  meaningSmall: { fontFamily: fonts.black, fontSize: 20, lineHeight: 25, color: colors.ink, marginTop: 2 },
+  listenSmall: { width: 44, height: 44, borderRadius: 22 },
   listen: {
     width: 52,
     height: 52,
@@ -509,8 +507,15 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.black, fontSize: 26 },
   statLabel: { fontFamily: fonts.bold, fontSize: 12, color: colors.muted },
   statDivider: { width: 1, height: 36, backgroundColor: colors.border },
-  learned: { flexDirection: 'row', gap: spacing.sm },
-  learnedChip: { flex: 1, backgroundColor: colors.lavender, borderRadius: radius.md, padding: spacing.sm, alignItems: 'center' },
+  learned: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' },
+  learnedChip: {
+    minWidth: '30%',
+    flexGrow: 1,
+    backgroundColor: colors.lavender,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    alignItems: 'center',
+  },
   learnedKo: { fontSize: 18, fontWeight: '800', color: colors.ink },
   learnedEn: { fontFamily: fonts.semibold, fontSize: 11, color: colors.inkSoft },
   unitProgress: {},

@@ -37,7 +37,7 @@ export default function Vocabulary() {
   const unitsWithWords = UNITS.filter((u) => saved.some((w) => unitOfWord(w.id)?.id === u.id));
 
   if (saved.length === 0) {
-    const next = nextLevel(state.completedLevels);
+    const next = nextLevel(state.completedLevels, state.settings.preferredMode);
     return (
       <Screen>
         <View style={styles.empty}>

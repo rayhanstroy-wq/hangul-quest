@@ -2,18 +2,33 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Mascot, type MascotMood } from '@/components/Mascot';
 import { Tile } from '@/components/Tile';
-import { WORDS } from '@/data/content';
-import type { Word } from '@/data/content';
+import { WORDS, type GameMode, type Word } from '@/data/content';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-import type { Settings } from '@/lib/progress';
+export type { GameMode };
 
-export type GameMode = Settings['preferredMode'];
-
-export const MODES: { id: GameMode; emoji: string; title: string; description: string }[] = [
-  { id: 'wheel', emoji: '🌀', title: 'Swipe Wheel', description: 'Swipe through the blocks in the circle to spell the whole word.' },
-  { id: 'blocks', emoji: '🧩', title: 'Letter Blocks', description: 'Build each block from its letters: consonant, vowel, bottom letter.' },
-  { id: 'keyboard', emoji: '⌨️', title: 'Hangul Keyboard', description: 'Type the word on a full Korean keyboard. The hardest!' },
+export const MODES: { id: GameMode; emoji: string; title: string; words: string; description: string }[] = [
+  {
+    id: 'wheel',
+    emoji: '🌀',
+    title: 'Swipe Wheel',
+    words: 'Every word',
+    description: 'Swipe through the blocks in the circle to spell the whole word.',
+  },
+  {
+    id: 'blocks',
+    emoji: '🧩',
+    title: 'Letter Blocks',
+    words: 'Short words',
+    description: 'Build each block from its letters: consonant, vowel, bottom letter.',
+  },
+  {
+    id: 'keyboard',
+    emoji: '⌨️',
+    title: 'Keyboard',
+    words: 'Long words',
+    description: 'Guess the long word on a full Korean keyboard. Six tries!',
+  },
 ];
 
 export const MODE_TITLE: Record<GameMode, string> = { wheel: 'Swipe Wheel', blocks: 'Letter Blocks', keyboard: 'Hangul Keyboard' };

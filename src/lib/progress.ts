@@ -198,7 +198,8 @@ export function hydrate(raw: unknown, today = dateKey()): ProgressState {
       ...r,
       daily: { ...base.daily, ...(r.daily ?? {}) },
       settings: { ...base.settings, ...(r.settings ?? {}) },
-      completedLevels: r.completedLevels ?? {},
+      // Levels from before the per-mode paths (ids like 'food-1') no longer exist.
+      completedLevels: Object.fromEntries(Object.entries(r.completedLevels ?? {}).filter(([id]) => /^(wheel|blocks|keyboard)-/.test(id))),
       savedWords: Array.isArray(r.savedWords) ? r.savedWords : [],
       activeDays: Array.isArray(r.activeDays) ? r.activeDays : [],
       achievements: r.achievements ?? {},

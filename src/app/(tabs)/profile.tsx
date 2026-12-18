@@ -5,6 +5,7 @@ import { Mascot } from '@/components/Mascot';
 import { Card, ProgressBar, Screen } from '@/components/ui';
 import { ACHIEVEMENTS, isUnlocked } from '@/data/achievements';
 import { ALL_LEVELS, WORDS } from '@/data/content';
+import { VoiceCheck } from '@/components/VoiceCheck';
 import { currentStreak, rankFor, type GoalId, type Settings } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, spacing, type } from '@/theme';
@@ -126,6 +127,10 @@ export default function Profile() {
             last
           />
         </Card>
+
+        <View style={{ marginTop: spacing.md }}>
+          <VoiceCheck />
+        </View>
 
         <Card style={{ marginTop: spacing.md }}>
           <Text style={type.subheading}>Daily goal</Text>

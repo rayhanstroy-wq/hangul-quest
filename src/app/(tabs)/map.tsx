@@ -3,7 +3,8 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, type H
 import { router } from 'expo-router';
 import { CheckIcon, LockIcon } from '@/components/icons';
 import { Chip, ProgressBar, Screen } from '@/components/ui';
-import { ALL_LEVELS, isLevelUnlocked, nextLevel, UNITS, type Level, type Unit } from '@/data/content';
+import { ModeSwitch } from '@/components/modes/ModeSwitch';
+import { isLevelUnlocked, nextLevel, PATH_LEVELS, PATHS, type GameMode, type Level, type Unit } from '@/data/content';
 import { haptic } from '@/lib/feedback';
 import type { LevelResult } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
@@ -13,12 +14,20 @@ import { colors, fonts, radius, shadow, spacing, tileColors, type } from '@/them
 const WIGGLE = [0, 70, 0, -70];
 
 export default function QuestMap() {
-  const { state } = useProgress();
+  const { state, update } = useProgress();
   const scroll = useRef<ScrollViewInstance>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const current = nextLevel(state.completedLevels);
-  const done = Object.keys(state.completedLevels).length;
-  const stars = Object.values(state.completedLevels).reduce((n, r) => n + r.stars, 0);
+  const mode = state.settings.preferredMode;
+  const levels = PATH_LEVELS[mode];
+  const current = nextLevel(state.completedLevels, mode);
+  const doneLevels = levels.filter((l) => state.completedLevels[l.id]);
+  const done = doneLevels.length;
+  const stars = doneLevels.reduce((n, l) => n + state.completedLevels[l.id].stars, 0);
+  const setMode = (m: GameMode) => {
+    if (m === mode) return;
+    haptic('select');
+    update((s) => ({ ...s, settings: { ...s.settings, preferredMode: m } }));
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -34,15 +43,16 @@ export default function QuestMap() {
         <View style={styles.flex}>
           <Text style={type.title}>Quest Map</Text>
           <Text style={type.caption}>
-            {done} of {ALL_LEVELS.length} levels cleared
+            {done} of {levels.length} levels cleared
           </Text>
         </View>
-        <Chip icon="⭐" label={`${stars}/${ALL_LEVELS.length * 3}`} />
+        <Chip icon="⭐" label={`${stars}/${levels.length * 3}`} />
       </View>
-      <ProgressBar progress={done / ALL_LEVELS.length} style={styles.topBar} />
+      <ModeSwitch mode={mode} onChange={setMode} style={styles.modeSwitch} />
+      <ProgressBar progress={done / levels.length} style={styles.topBar} />
 
-      <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {UNITS.map((unit) => {
+      <ScrollView key={mode} ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {PATHS[mode].map((unit) => {
           const nodes = unit.levels.map((level) => {
             const i = globalIndex++;
             return (
@@ -56,7 +66,7 @@ export default function QuestMap() {
                 isCurrent={level.id === current.id && !state.completedLevels[level.id]}
                 showConnector={i > 0}
                 onLockedPress={() => setToast('Finish the level before this one to unlock it 🔒')}
-                onCurrentLayout={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - 220), animated: true })}
+                onCurrentLayout={(y) => scroll.current?.scrollTo({ y: Math.max(0, y - 340), animated: true })}
               />
             );
           });
@@ -191,7 +201,7 @@ function LevelNode({
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Unit ${unit.number} level ${level.number}, ${level.title}. ${
+          accessibilityLabel={`Level ${level.index}, ${unit.title}, ${level.title}. ${
             completed ? `Completed with ${result.stars} stars` : unlocked ? 'Ready to play' : 'Locked'
           }`}
           onPress={onPress}
@@ -214,7 +224,7 @@ function LevelNode({
                 {completed ? (
                   <CheckIcon color={colors.white} size={34} />
                 ) : unlocked ? (
-                  <Text style={[styles.nodeNumber, { fontSize: isCurrent ? 34 : 28 }]}>{level.number}</Text>
+                  <Text style={[styles.nodeNumber, { fontSize: isCurrent ? 34 : 28 }]}>{level.index}</Text>
                 ) : (
                   <LockIcon color="#A7A0D2" size={26} />
                 )}
@@ -248,6 +258,7 @@ function LevelNode({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.md },
+  modeSwitch: { marginHorizontal: spacing.xl, marginTop: spacing.md },
   topBar: { marginHorizontal: spacing.xl, marginTop: spacing.md },
   content: { padding: spacing.xl, paddingBottom: 80 },
   banner: {
