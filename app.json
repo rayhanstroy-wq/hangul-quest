@@ -48,6 +48,17 @@
     "scheme": "hangulquest",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": false
+        }
+      },
+      "eas": {
+        "projectId": "2b1e62dc-8820-4fd7-bdae-89aad61e721d"
+      }
+    },
+    "owner": "troytheinterns-team"
   }
 }
