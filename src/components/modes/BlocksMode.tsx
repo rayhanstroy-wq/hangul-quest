@@ -12,7 +12,7 @@ import { Coach, mistakeNote, Slots, ToolButton, Toolbar, type ModeProps } from '
  * Mode 2: Letter Blocks. Each syllable block is built from its letters,
  * laid out as a grid of tiles: first consonant, vowel, then bottom letter.
  */
-export function BlocksMode({ word, width, onSolved }: ModeProps) {
+export function BlocksMode({ word, width, onSolved, onMistake }: ModeProps) {
   const [puzzle, setPuzzle] = useState<PuzzleState>(() => createPuzzle(word.korean));
   const [shake, setShake] = useState<Record<string, number>>({});
   const [hintId, setHintId] = useState<string | null>(null);
@@ -26,6 +26,7 @@ export function BlocksMode({ word, width, onSolved }: ModeProps) {
     setPuzzle(next);
     if (result === 'wrong') {
       haptic('error');
+      onMistake();
       setShake((s) => ({ ...s, [tileId]: (s[tileId] ?? 0) + 1 }));
       setMood('sad');
       setTimeout(() => setMood('happy'), 900);

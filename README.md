@@ -12,7 +12,7 @@ A puzzle game that teaches practical, survival Korean to international students 
 
 ```bash
 npm install
-npx expo start          # then press "a" for an Android emulator, or scan the QR code with Expo Go
+npx expo start          # then press "a" for an Android emulator, or scan the QR code with Expo Go (no ads there)
 npx expo start --web    # play it in a browser
 ```
 
@@ -32,6 +32,8 @@ Before each level the player picks one of three ways to play (the last choice is
 1. **Swipe Wheel**: the word's syllable blocks (plus a decoy or two) sit in a circle. Swipe through them in order in one stroke (or tap them) to spell the word: 한 → 글. One-syllable words use their letters instead (ㅁ → ㅜ → ㄹ). A wrong word shakes and resets. Hint, Mix and Clear buttons help.
 2. **Letter Blocks**: each syllable is built from its letters on a grid of tiles with two look-alike decoys (ㅓ for ㅏ, ㅋ for ㄱ...), in writing order: first consonant → vowel → bottom consonant. Tap or swipe; the block forms live: ㅎ → 하 → 한.
 3. **Hangul Keyboard**: a full, colourful Korean keyboard (standard 2-set layout, ⇧ for double consonants). Letters join into blocks as you type, exactly like a phone keyboard (ㄱ ㅗ ㅏ → 과). Press Check; blocks in the right place turn green.
+
+Hearts: in Swipe Wheel and Letter Blocks each level starts with 3 hearts and a wrong answer costs one. In Hangul Keyboard the six tries play that role. When they run out, the player can watch a rewarded ad to carry on (3 new hearts, or 3 more tries), start the level over for free, or leave. If no ad can be shown, carrying on is free. See [docs/ads.md](docs/ads.md).
 
 In every mode: wrong answers count as mistakes, a hint shows the next step, finishing a word saves it to **My Words** and gives XP (+10, +5 more with no mistakes or hints), and finishing a level's 3 words gives stars, a first-clear bonus (+20 XP) and unlocks the next level.
 
@@ -56,6 +58,8 @@ src/
   lib/hangul.ts             Unicode Hangul composition / decomposition
   lib/puzzle.ts             letter-blocks engine (pure, tested)
   lib/connect.ts            swipe-wheel engine (pure, tested)
+  lib/hearts.ts             hearts per level (pure, tested)
+  lib/ads.native.ts         rewarded ads on phones (AdMob); ads.ts is the web version without ads
   lib/ime.ts                Korean keyboard engine: letters -> blocks (pure, tested)
   lib/progress.ts           XP, streak, daily quest, level results (pure, tested)
   lib/storage.ts            loads/saves the profile, with a backup copy (tested)
