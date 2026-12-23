@@ -12,14 +12,16 @@ When a player runs out of hearts (or keyboard tries) they can watch an ad to car
 
 ## Test ads and real ads
 
-Every build shows Google's test ads, which earn nothing, until the real IDs are set:
+- `app.json` holds the AdMob app ID (Android). The iOS one is still Google's sample.
+- `eas.json` sets the real rewarded ad unit for the `production` profile only. `preview` and local builds have no unit, so they show Google's test ads, which earn nothing. Keep it that way: tapping real ads in your own app can get the AdMob account suspended.
 
-1. `app.json`, plugin `react-native-google-mobile-ads`: replace `androidAppId` (Google's sample ID) with the AdMob app ID (`ca-app-pub-…~…`).
-2. `eas.json`, `production` profile only: `"env": { "EXPO_PUBLIC_ADMOB_REWARDED_ANDROID": "ca-app-pub-…/…" }`, the rewarded ad unit ID.
+Neither ID is a secret.
 
-Neither ID is a secret. Keep the `preview` profile without the variable: tapping real ads in your own app can get the AdMob account suspended.
+Still to do in AdMob before a release with ads:
 
-Do both together. In AdMob, also create the European consent message (Privacy & messaging), because real ads are not requested without consent where it is required.
+1. The owner completes the payment profile (AdMob does not review apps without it).
+2. Create the European consent message (Privacy & messaging). It needs the public privacy policy link. Without it `canRequestAds` can stay false and production builds would show no ads.
+3. Once the app is public on Google Play, link the store listing to the AdMob app to start Google's review.
 
 ## Google Play
 
