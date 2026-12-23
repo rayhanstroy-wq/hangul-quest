@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Mascot } from '@/components/Mascot';
 import { Card, ProgressBar, Screen } from '@/components/ui';
@@ -9,6 +9,8 @@ import { VoiceCheck } from '@/components/VoiceCheck';
 import { currentStreak, rankFor, type GoalId, type Settings } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, spacing, type } from '@/theme';
+
+const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/PFeWDBoSDkH9LqqTvfVyJP';
 
 const GOAL_LABEL: Record<GoalId, string> = {
   'daily-life': '🏙️ Everyday life in Korea',
@@ -175,6 +177,13 @@ export default function Profile() {
             <Text style={styles.resetText}>Reset progress</Text>
           </Pressable>
         )}
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+          style={styles.privacyLink}
+        >
+          <Text style={styles.privacyText}>Privacy policy</Text>
+        </Pressable>
         <Text style={styles.version}>Hangul Quest · v1.0.0 · Progress is saved on this device</Text>
       </ScrollView>
     </Screen>
@@ -277,5 +286,7 @@ const styles = StyleSheet.create({
   confirmRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   confirmBtn: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   confirmText: { fontFamily: fonts.black, fontSize: 15 },
-  version: { ...type.caption, textAlign: 'center', marginTop: spacing.md },
+  privacyLink: { alignSelf: 'center', marginTop: spacing.sm, padding: spacing.sm, minHeight: 44, justifyContent: 'center' },
+  privacyText: { fontFamily: fonts.bold, color: colors.primary, fontSize: 14, textDecorationLine: 'underline' },
+  version: { ...type.caption, textAlign: 'center', marginTop: spacing.xs },
 });
