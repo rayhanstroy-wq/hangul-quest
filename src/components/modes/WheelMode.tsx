@@ -13,7 +13,7 @@ import { Coach, mistakeNote, Slots, SYLLABLE_POOL, ToolButton, Toolbar, type Mod
  * Mode 1: Swipe Wheel. The word's blocks sit in a circle with a decoy or
  * two; swipe through them in order (or tap them) to spell the word.
  */
-export function WheelMode({ word, width, onSolved }: ModeProps) {
+export function WheelMode({ word, width, onSolved, onMistake }: ModeProps) {
   const [puzzle, setPuzzle] = useState<ConnectPuzzle>(() => createConnect(word.korean, SYLLABLE_POOL, Math.random, word.romanization));
   const [picked, setPicked] = useState<string[]>([]);
   const [mistakes, setMistakes] = useState(0);
@@ -36,6 +36,7 @@ export function WheelMode({ word, width, onSolved }: ModeProps) {
   const fail = (path: string[]) => {
     haptic('error');
     setMistakes((m) => m + 1);
+    onMistake();
     setShake((s) => {
       const n = { ...s };
       for (const id of path) n[id] = (n[id] ?? 0) + 1;
