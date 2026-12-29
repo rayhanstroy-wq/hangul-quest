@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Mascot } from '@/components/Mascot';
@@ -8,6 +8,7 @@ import { GOAL_LABEL } from '@/data/goals';
 import { ACHIEVEMENTS, isUnlocked } from '@/data/achievements';
 import { ALL_LEVELS, WORDS } from '@/data/content';
 import { VoiceCheck } from '@/components/VoiceCheck';
+import { adChoicesRequired, openAdChoices } from '@/lib/ads';
 import { currentStreak, rankFor, type Settings } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, spacing, type } from '@/theme';
@@ -18,6 +19,10 @@ export default function Profile() {
   const { state, update, reset } = useProgress();
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [showAdChoices, setShowAdChoices] = useState(false);
+  useEffect(() => {
+    void adChoicesRequired().then(setShowAdChoices);
+  }, []);
   const { rank, into, needed } = rankFor(state.xp);
   const unlockedCount = ACHIEVEMENTS.filter((a) => isUnlocked(a, state)).length;
 
@@ -197,6 +202,11 @@ export default function Profile() {
         >
           <Text style={styles.privacyText}>Privacy policy</Text>
         </Pressable>
+        {showAdChoices ? (
+          <Pressable accessibilityRole="button" onPress={() => void openAdChoices().catch(() => {})} style={styles.privacyLink}>
+            <Text style={styles.privacyText}>Ad privacy choices</Text>
+          </Pressable>
+        ) : null}
         <Text style={styles.version}>Hangul Quest · v1.0.0 · Progress is saved on this device</Text>
       </ScrollView>
     </Screen>

@@ -42,3 +42,5 @@ export function keyStates(guesses: string[][], target: string[]): Record<string,
 }
 
 export const MAX_GUESSES = 6;
+/** Tries added when the player continues after running out. */
+export const EXTRA_GUESSES = 3;

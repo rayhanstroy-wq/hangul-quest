@@ -41,6 +41,8 @@ export interface ModeProps {
   width: number;
   /** Called once when the word is built. */
   onSolved: (result: { mistakes: number; hints: number }) => void;
+  /** Called on every wrong answer: costs a heart. */
+  onMistake: () => void;
 }
 
 export function Coach({ mood, text }: { mood: MascotMood; text: string }) {

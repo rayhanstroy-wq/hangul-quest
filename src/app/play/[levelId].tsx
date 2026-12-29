@@ -7,13 +7,17 @@ import { BlocksMode } from '@/components/modes/BlocksMode';
 import { KeyboardMode } from '@/components/modes/KeyboardMode';
 import { MODE_TITLE } from '@/components/modes/shared';
 import { WheelMode } from '@/components/modes/WheelMode';
+import { OutOfHearts } from '@/components/OutOfHearts';
 import { Mascot } from '@/components/Mascot';
 import { Button, Chip, IconButton, ProgressBar, Screen } from '@/components/ui';
 import { VoiceCheck } from '@/components/VoiceCheck';
 import { WordCard } from '@/components/WordCard';
 import { newlyUnlocked, type Achievement } from '@/data/achievements';
 import { getLevel, getPathUnit, getUnit, getWord, isLevelUnlocked, levelAfter, type Word } from '@/data/content';
+import { prepareAds } from '@/lib/ads';
 import { haptic, speakKorean } from '@/lib/feedback';
+import { EXTRA_GUESSES } from '@/lib/guess';
+import { loseHeart, MAX_HEARTS } from '@/lib/hearts';
 import { recordLevelComplete, recordWordBuilt, XP_LEVEL_BONUS, type ProgressState } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, shadow, spacing, type } from '@/theme';
@@ -30,6 +34,7 @@ export default function Play() {
   const { levelId } = useLocalSearchParams<{ levelId: string }>();
   const { state } = useProgress();
   const level = getLevel(String(levelId));
+  const [attempt, setAttempt] = useState(0);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/map'));
 
   if (!level) {
@@ -55,12 +60,12 @@ export default function Play() {
       </Screen>
     );
   }
-  return <Game key={level.id} levelId={level.id} onClose={close} />;
+  return <Game key={`${level.id}-${attempt}`} levelId={level.id} onClose={close} onRestart={() => setAttempt((a) => a + 1)} />;
 }
 
 /* ------------------------------------------------------------------ */
 
-function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
+function Game({ levelId, onClose, onRestart }: { levelId: string; onClose: () => void; onRestart: () => void }) {
   const { state, update } = useProgress();
   const level = getLevel(levelId)!;
   const unit = getUnit(level.unitId)!;
@@ -74,6 +79,9 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
   const [results, setResults] = useState<WordResult[]>([]);
   const [levelXp, setLevelXp] = useState(0);
   const [stars, setStars] = useState(0);
+  const [hearts, setHearts] = useState(MAX_HEARTS);
+  const [outOfTries, setOutOfTries] = useState(false); // keyboard mode has tries instead of hearts
+  const [continues, setContinues] = useState(0); // on the current word
 
   const word = words[index];
   const overall = (index + (phase === 'reveal' ? 1 : 0)) / words.length;
@@ -84,6 +92,16 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     if (state.settings.preferredMode !== mode) update((s) => ({ ...s, settings: { ...s.settings, preferredMode: mode } }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  // Have an ad ready before it is needed, so continuing is quick.
+  useEffect(() => prepareAds(), []);
+
+  const stuck = phase === 'build' && (mode === 'keyboard' ? outOfTries : hearts === 0);
+  const onContinueLevel = () => {
+    setHearts(MAX_HEARTS);
+    setOutOfTries(false);
+    setContinues((c) => c + 1);
+  };
 
   const onSolved = ({ mistakes, hints }: { mistakes: number; hints: number }) => {
     const penalty = mistakes + hints;
@@ -97,6 +115,7 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
   const onContinue = () => {
     if (index + 1 < words.length) {
       setIndex(index + 1);
+      setContinues(0);
       setPhase('build');
       return;
     }
@@ -132,7 +151,13 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
         </Text>
         <ProgressBar progress={overall} height={10} color={colors.coral} />
       </View>
-      <Chip icon="⭐" label={String(state.xp)} />
+      {phase === 'build' && mode !== 'keyboard' ? (
+        <View accessible accessibilityLabel={`${hearts} of ${MAX_HEARTS} hearts left`}>
+          <Chip icon="❤️" label={String(hearts)} bg={colors.dangerSoft} />
+        </View>
+      ) : (
+        <Chip icon="⭐" label={String(state.xp)} />
+      )}
     </View>
   );
 
@@ -175,6 +200,16 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
     </Pressable>
   );
 
+  const outOfHearts = stuck ? (
+    <OutOfHearts
+      title={mode === 'keyboard' ? 'Out of tries' : 'Out of hearts'}
+      reward={mode === 'keyboard' ? `${EXTRA_GUESSES} more tries` : `${MAX_HEARTS} hearts`}
+      onContinue={onContinueLevel}
+      onRestart={onRestart}
+      onLeave={onClose}
+    />
+  ) : null;
+
   if (mode === 'keyboard') {
     // The keyboard takes the whole bottom of the screen; the guess grid fills the middle.
     return (
@@ -192,7 +227,15 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
           </View>
           {listenButton(true)}
         </View>
-        <KeyboardMode key={word.id} word={word} width={width} onSolved={onSolved} />
+        <KeyboardMode
+          key={word.id}
+          word={word}
+          width={width}
+          onSolved={onSolved}
+          onOutOfTries={() => setOutOfTries(true)}
+          continues={continues}
+        />
+        {outOfHearts}
       </Screen>
     );
   }
@@ -212,8 +255,9 @@ function Game({ levelId, onClose }: { levelId: string; onClose: () => void }) {
           </View>
           {listenButton()}
         </View>
-        <ModeView key={`${word.id}-${mode}`} word={word} width={boardWidth} onSolved={onSolved} />
+        <ModeView key={`${word.id}-${mode}`} word={word} width={boardWidth} onSolved={onSolved} onMistake={() => setHearts(loseHeart)} />
       </ScrollView>
+      {outOfHearts}
     </Screen>
   );
 }
