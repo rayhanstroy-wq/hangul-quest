@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureFeedback } from '@/lib/feedback';
-import { hydrate, initialProgress, type ProgressState } from '@/lib/progress';
-
-const STORAGE_KEY = 'hangul-quest/progress/v1';
+import { initialProgress, type ProgressState } from '@/lib/progress';
+import { clearProfile, loadProfile, saveProfile } from '@/lib/storage';
 
 interface ProgressContextValue {
   ready: boolean;
@@ -23,19 +22,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   // Load saved progress once on start.
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((json) => {
-        if (cancelled) return;
-        if (json) setState(hydrate(JSON.parse(json)));
-      })
-      .catch(() => {
-        // Corrupt or unreadable data: start fresh rather than crash.
-      })
-      .finally(() => {
-        if (cancelled) return;
-        loaded.current = true;
-        setReady(true);
-      });
+    void loadProfile(AsyncStorage).then(({ state: saved, canSave }) => {
+      if (cancelled) return;
+      if (saved) setState(saved);
+      loaded.current = canSave;
+      setReady(true);
+    });
     return () => {
       cancelled = true;
     };
@@ -44,7 +36,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   // Save after every change (only once the saved copy has been read).
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+    saveProfile(AsyncStorage, state).catch(() => {});
   }, [state]);
 
   useEffect(() => {
@@ -54,7 +46,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const update = useCallback((fn: (s: ProgressState) => ProgressState) => setState((s) => fn(s)), []);
 
   const reset = useCallback(async () => {
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await clearProfile(AsyncStorage);
     setState(initialProgress());
   }, []);
 

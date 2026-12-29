@@ -2,26 +2,22 @@ import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Mascot } from '@/components/Mascot';
+import { EditProfile } from '@/components/EditProfile';
 import { Card, ProgressBar, Screen } from '@/components/ui';
+import { GOAL_LABEL } from '@/data/goals';
 import { ACHIEVEMENTS, isUnlocked } from '@/data/achievements';
 import { ALL_LEVELS, WORDS } from '@/data/content';
 import { VoiceCheck } from '@/components/VoiceCheck';
-import { currentStreak, rankFor, type GoalId, type Settings } from '@/lib/progress';
+import { currentStreak, rankFor, type Settings } from '@/lib/progress';
 import { useProgress } from '@/state/ProgressContext';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/PFeWDBoSDkH9LqqTvfVyJP';
 
-const GOAL_LABEL: Record<GoalId, string> = {
-  'daily-life': '🏙️ Everyday life in Korea',
-  university: '🎓 University life',
-  work: '☕ Part-time work',
-  friends: '💬 Making Korean friends',
-};
-
 export default function Profile() {
   const { state, update, reset } = useProgress();
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { rank, into, needed } = rankFor(state.xp);
   const unlockedCount = ACHIEVEMENTS.filter((a) => isUnlocked(a, state)).length;
 
@@ -45,7 +41,7 @@ export default function Profile() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {/* Identity */}
         <View style={styles.hero}>
           <View style={styles.avatar}>
@@ -53,6 +49,11 @@ export default function Profile() {
           </View>
           <Text style={type.title}>{state.name || 'Hangul Explorer'}</Text>
           <Text style={styles.goal}>{GOAL_LABEL[state.goal]}</Text>
+          {editing ? null : (
+            <Pressable accessibilityRole="button" onPress={() => setEditing(true)} style={styles.editBtn}>
+              <Text style={styles.editText}>Edit profile</Text>
+            </Pressable>
+          )}
           <View style={styles.rankRow}>
             <Text style={styles.rank}>Rank {rank}</Text>
             <ProgressBar progress={into / needed} color={colors.xp} track={colors.xpSoft} style={styles.flex} />
@@ -61,6 +62,18 @@ export default function Profile() {
             </Text>
           </View>
         </View>
+
+        {editing ? (
+          <EditProfile
+            name={state.name}
+            goal={state.goal}
+            onCancel={() => setEditing(false)}
+            onSave={(changes) => {
+              update((s) => ({ ...s, ...changes }));
+              setEditing(false);
+            }}
+          />
+        ) : null}
 
         {/* Stats */}
         <View style={styles.grid}>
@@ -246,6 +259,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   goal: { fontFamily: fonts.bold, color: colors.primary, fontSize: 14 },
+  editBtn: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center' },
+  editText: { fontFamily: fonts.bold, color: colors.primary, fontSize: 14, textDecorationLine: 'underline' },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch', marginTop: spacing.md },
   rank: { fontFamily: fonts.black, color: colors.xp, fontSize: 15 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xl },

@@ -6,7 +6,7 @@ A puzzle game that teaches practical, survival Korean to international students 
 
 - Platform: Android first, iOS-ready (Expo + React Native + TypeScript)
 - Expo SDK 58, React Native 0.88, Expo Router
-- Progress is stored on the device (AsyncStorage). No account or backend yet.
+- The profile (name, goal, XP, streak, levels, words, settings) is stored on the device (AsyncStorage), with a backup copy in case the main one is damaged. No account or backend yet.
 
 ## Run it
 
@@ -58,6 +58,7 @@ src/
   lib/connect.ts            swipe-wheel engine (pure, tested)
   lib/ime.ts                Korean keyboard engine: letters -> blocks (pure, tested)
   lib/progress.ts           XP, streak, daily quest, level results (pure, tested)
+  lib/storage.ts            loads/saves the profile, with a backup copy (tested)
   lib/feedback.ts           haptics and Korean text-to-speech
   state/ProgressContext.tsx loads/saves progress on the device
   theme/index.ts            colours, spacing, type, shadows
